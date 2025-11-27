@@ -1,0 +1,14 @@
+{
+  "clientPhone": "+237123456789",
+  "boutiquePhone": "+237987654321",
+  "products": [
+    {
+      "name": "Test Product",
+      "quantity": 1,
+      "price": 5000
+    }
+  ],
+  "totalAmount": 5000,
+  "deliveryAddress": "Test Address",
+  "whatsappMessageId": "test123"
+}

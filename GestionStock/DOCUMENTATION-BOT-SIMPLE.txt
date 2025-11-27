@@ -1,0 +1,289 @@
+================================================================================
+            API WHATSAPP - DOCUMENTATION POUR DÉVELOPPEUR DE BOT
+================================================================================
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│                           INFORMATIONS GÉNÉRALES                         │
+└──────────────────────────────────────────────────────────────────────────┘
+
+URL Production : https://votre-domaine.com/api/whatsapp/post_whatsapp
+URL Test Local : http://localhost:3000/api/whatsapp/post_whatsapp
+
+Méthode        : POST
+Content-Type   : application/json
+Authentification : X-WhatsApp-API-Key: whatsapp-bot-key-2024
+
+⚠️ IMPORTANT : Changez la clé API en production !
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│                           PARAMÈTRES REQUIS                              │
+└──────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────┬───────────┬──────────────────────────────────┐
+│ Paramètre               │ Obligatoire│ Exemple                         │
+├─────────────────────────┼───────────┼──────────────────────────────────┤
+│ contact_person_name     │    ✅     │ "Jean Dupont"                    │
+│ phone                   │    ✅     │ "+237690123456"                  │
+│ address                 │    ✅     │ "Station Bessieux, Douala"       │
+│ boutique_phone          │    ✅     │ "+24176402930"                   │
+│ products                │    ✅     │ [voir structure ci-dessous]      │
+│ notes                   │    ❌     │ "Livraison urgente"              │
+│ whatsapp_message_id     │    ❌     │ "wamid_xxxxx"                    │
+└─────────────────────────┴───────────┴──────────────────────────────────┘
+
+Structure d'un produit dans products :
+  {
+    "name": "Coca Cola",      // ✅ Obligatoire
+    "quantity": 10,            // ✅ Obligatoire
+    "price": 500               // ❌ Optionnel
+  }
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│                        EXEMPLE DE REQUÊTE (JSON)                         │
+└──────────────────────────────────────────────────────────────────────────┘
+
+{
+  "contact_person_name": "Jean Dupont",
+  "phone": "+237690123456",
+  "address": "Station Bessieux, Douala",
+  "boutique_phone": "+24176402930",
+  "products": [
+    {
+      "name": "Coca Cola",
+      "quantity": 10,
+      "price": 500
+    },
+    {
+      "name": "Fanta",
+      "quantity": 5,
+      "price": 500
+    }
+  ],
+  "notes": "Livraison urgente"
+}
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│                          EXEMPLE CODE PHP                                │
+└──────────────────────────────────────────────────────────────────────────┘
+
+<?php
+$curl = curl_init();
+
+curl_setopt_array($curl, array(
+  CURLOPT_URL => 'https://votre-domaine.com/api/whatsapp/post_whatsapp',
+  CURLOPT_RETURNTRANSFER => true,
+  CURLOPT_CUSTOMREQUEST => 'POST',
+  CURLOPT_POSTFIELDS => json_encode([
+    'contact_person_name' => 'Jean Dupont',
+    'phone' => '+237690123456',
+    'address' => 'Station Bessieux, Douala',
+    'boutique_phone' => '+24176402930',
+    'products' => [
+      ['name' => 'Coca Cola', 'quantity' => 10, 'price' => 500],
+      ['name' => 'Fanta', 'quantity' => 5, 'price' => 500]
+    ],
+    'notes' => 'Livraison urgente'
+  ]),
+  CURLOPT_HTTPHEADER => array(
+    'Content-Type: application/json',
+    'X-WhatsApp-API-Key: whatsapp-bot-key-2024'
+  ),
+));
+
+$response = curl_exec($curl);
+$httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+curl_close($curl);
+
+$result = json_decode($response, true);
+
+if ($httpCode === 201 && $result['success']) {
+    echo "✅ Commande créée: " . $result['data']['order_number'];
+    echo "\nMontant: " . $result['data']['total_amount'] . " FCFA";
+} else {
+    echo "❌ Erreur: " . $result['message'];
+}
+?>
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│                        RÉPONSE SUCCÈS (201)                              │
+└──────────────────────────────────────────────────────────────────────────┘
+
+{
+  "success": true,
+  "message": "Commande créée avec succès",
+  "data": {
+    "order_id": "674d6e2a9f1234567890abcd",
+    "order_number": "WA-1730289456789-ABC123",
+    "status": "REQUESTED",
+    "total_amount": 7500,
+    "currency": "FCFA",
+    "client": {
+      "name": "Jean Dupont",
+      "phone": "+237690123456",
+      "address": "Station Bessieux, Douala"
+    },
+    "boutique": {
+      "id": "674d6e2a9f1234567890abcd",
+      "name": "madame solde",
+      "phone": "+24176402930"
+    },
+    "items": [
+      {
+        "product_name": "Coca Cola",
+        "quantity": 10,
+        "unit_price": 500,
+        "total_price": 5000
+      },
+      {
+        "product_name": "Fanta",
+        "quantity": 5,
+        "unit_price": 500,
+        "total_price": 2500
+      }
+    ],
+    "created_at": "2024-10-29T10:30:56.789Z"
+  }
+}
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│                         RÉPONSES D'ERREUR                                │
+└──────────────────────────────────────────────────────────────────────────┘
+
+401 - Authentification Invalide
+{
+  "success": false,
+  "error": "Authentification WhatsApp requise",
+  "message": "Veuillez fournir une clé API valide..."
+}
+
+400 - Paramètres Manquants
+{
+  "success": false,
+  "error": "Paramètres manquants",
+  "message": "contact_person_name, phone et address sont obligatoires"
+}
+
+404 - Boutique Non Trouvée
+{
+  "success": false,
+  "error": "Boutique non trouvée",
+  "message": "Aucune boutique trouvée avec le numéro WhatsApp: +24176402930"
+}
+
+400 - Stock Insuffisant
+{
+  "success": false,
+  "error": "Stock insuffisant",
+  "message": "Stock insuffisant pour le produit \"Coca Cola\"...",
+  "product": {
+    "name": "Coca Cola",
+    "available": 5,
+    "requested": 10
+  }
+}
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│                          NUMÉROS DE BOUTIQUES                            │
+└──────────────────────────────────────────────────────────────────────────┘
+
+Boutique 1 : madame solde
+   Numéro  : +24176402930
+   Adresse : bessieux
+
+Boutique 2 : Boutique Test
+   Numéro  : +225070000002
+   Adresse : Adresse Test
+
+⚠️ Utilisez exactement ces numéros dans le paramètre "boutique_phone"
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│                          NOTES IMPORTANTES                               │
+└──────────────────────────────────────────────────────────────────────────┘
+
+✅ Format International Obligatoire
+   - Bon   : +237690123456
+   - Mauvais : 690123456 ou 237690123456
+
+✅ Création Automatique de Clients
+   - Si le client n'existe pas (par téléphone), il sera créé automatiquement
+
+✅ Recherche Flexible de Produits
+   - Insensible à la casse : "coca cola" = "Coca Cola" = "COCA COLA"
+
+✅ Prix Optionnel
+   - Si non fourni, le prix de la base de données sera utilisé
+
+✅ Vérification du Stock
+   - L'API vérifie automatiquement la disponibilité avant de créer la commande
+
+⚠️ Numéro de Boutique Critique
+   - Le "boutique_phone" DOIT exister exactement dans la base de données
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│                         TEST DE L'API                                    │
+└──────────────────────────────────────────────────────────────────────────┘
+
+Test avec cURL :
+
+curl -X POST http://localhost:3000/api/whatsapp/post_whatsapp \
+  -H "Content-Type: application/json" \
+  -H "X-WhatsApp-API-Key: whatsapp-bot-key-2024" \
+  -d '{
+    "contact_person_name": "Test Client",
+    "phone": "+237690000001",
+    "address": "Test Address",
+    "boutique_phone": "+24176402930",
+    "products": [
+      {"name": "Coca Cola", "quantity": 1, "price": 500}
+    ]
+  }'
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│                    CONFIGURATION PRODUCTION                              │
+└──────────────────────────────────────────────────────────────────────────┘
+
+1. Changez la clé API dans votre fichier .env :
+   WHATSAPP_API_KEY=votre-cle-securisee-complexe-ici
+
+2. Utilisez HTTPS :
+   https://votre-domaine.com/api/whatsapp/post_whatsapp
+
+3. Testez avant le déploiement
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│                    FLUX DE TRAITEMENT                                    │
+└──────────────────────────────────────────────────────────────────────────┘
+
+1. Bot WhatsApp reçoit message du groupe
+2. Bot parse le message et extrait les informations
+3. Bot envoie POST à /api/whatsapp/post_whatsapp
+4. API vérifie l'authentification (X-WhatsApp-API-Key)
+5. API cherche ou crée le client
+6. API trouve la boutique par son numéro WhatsApp
+7. API cherche les produits et vérifie le stock
+8. API crée la commande avec statut "REQUESTED"
+9. API retourne les détails de la commande
+10. Bot confirme au client dans WhatsApp
+11. Admin voit la commande dans l'application web
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│                         SUPPORT TECHNIQUE                                │
+└──────────────────────────────────────────────────────────────────────────┘
+
+En cas de problème :
+
+1. Vérifiez que la clé API est correcte
+2. Vérifiez que le numéro de boutique existe
+3. Vérifiez que les produits existent avec le bon nom
+4. Vérifiez les logs du serveur pour plus de détails
+5. Contactez l'équipe technique
+
+================================================================================
+                        FIN DE LA DOCUMENTATION
+           Pour plus de détails : Voir API-DOCUMENTATION-BOT.md
+================================================================================
+
+Version: 1.0.0
+Date: 29 Octobre 2024
+Contact: Équipe Technique Intech-Stock
+

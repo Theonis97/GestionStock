@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Correction Livreurs - Boutique</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 p-8">
+    <div class="max-w-4xl mx-auto bg-white rounded-lg shadow-lg p-6">
+        <h1 class="text-2xl font-bold mb-6">🔧 Correction des Livreurs par Boutique</h1>
+        
+        <div class="mb-6">
+            <label class="block text-sm font-medium mb-2">Boutique ID:</label>
+            <input 
+                type="text" 
+                id="boutiqueId" 
+                value="6903ef549fa237ea24a6976f"
+                class="w-full px-4 py-2 border rounded-lg"
+                placeholder="ID de la boutique"
+            />
+        </div>
+
+        <button 
+            onclick="fixDeliveryPersons()"
+            class="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700"
+        >
+            Corriger les Livreurs
+        </button>
+
+        <div id="result" class="mt-6 hidden">
+            <h2 class="text-xl font-bold mb-4">Résultats</h2>
+            <div id="resultContent" class="space-y-4"></div>
+        </div>
+    </div>
+
+    <script>
+        async function fixDeliveryPersons() {
+            const boutiqueId = document.getElementById('boutiqueId').value.trim()
+            
+            if (!boutiqueId) {
+                alert('Veuillez entrer un Boutique ID')
+                return
+            }
+
+            const resultDiv = document.getElementById('result')
+            const resultContent = document.getElementById('resultContent')
+            resultDiv.classList.remove('hidden')
+            resultContent.innerHTML = '<p class="text-gray-600">Traitement en cours...</p>'
+
+            try {
+                // Récupérer le token depuis localStorage (si vous êtes connecté)
+                const token = localStorage.getItem('auth_token')
+                
+                if (!token) {
+                    resultContent.innerHTML = `
+                        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+                            <p class="font-bold">Erreur d'authentification</p>
+                            <p>Vous devez être connecté en tant qu'admin. Ouvrez cette page depuis l'application connectée.</p>
+                        </div>
+                    `
+                    return
+                }
+
+                const response = await fetch('/api/admin/fix-delivery-persons-boutique', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ boutiqueId })
+                })
+
+                const data = await response.json()
+
+                if (!response.ok) {
+                    resultContent.innerHTML = `
+                        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+                            <p class="font-bold">Erreur</p>
+                            <p>${data.error || 'Erreur inconnue'}</p>
+                        </div>
+                    `
+                    return
+                }
+
+                // Afficher les résultats
+                let html = `
+                    <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
+                        <p class="font-bold">✅ Correction terminée!</p>
+                        <p>Boutique: ${data.boutique.name}</p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div class="bg-blue-50 p-4 rounded">
+                            <p class="text-sm text-gray-600">Corrections effectuées</p>
+                            <p class="text-2xl font-bold text-blue-600">${data.summary.correctionsMade}</p>
+                        </div>
+                        <div class="bg-green-50 p-4 rounded">
+                            <p class="text-sm text-gray-600">Déjà corrects</p>
+                            <p class="text-2xl font-bold text-green-600">${data.summary.alreadyCorrect}</p>
+                        </div>
+                        <div class="bg-purple-50 p-4 rounded">
+                            <p class="text-sm text-gray-600">Commandes totales</p>
+                            <p class="text-2xl font-bold text-purple-600">${data.summary.totalOrders}</p>
+                        </div>
+                        <div class="bg-yellow-50 p-4 rounded">
+                            <p class="text-sm text-gray-600">Livreurs uniques</p>
+                            <p class="text-2xl font-bold text-yellow-600">${data.summary.uniqueDeliveryPersons}</p>
+                        </div>
+                    </div>
+                `
+
+                if (data.corrections && data.corrections.length > 0) {
+                    html += '<h3 class="font-bold mt-4 mb-2">Détails des corrections:</h3><ul class="space-y-2">'
+                    data.corrections.forEach(correction => {
+                        const bgColor = correction.status === 'CORRECTED' ? 'bg-green-50' : 'bg-gray-50'
+                        html += `
+                            <li class="${bgColor} p-3 rounded">
+                                <p class="font-semibold">${correction.name}</p>
+                                <p class="text-sm text-gray-600">
+                                    ${correction.status === 'CORRECTED' 
+                                        ? `✅ Corrigé: ${correction.oldBoutiqueId} → ${correction.newBoutiqueId}` 
+                                        : `✓ Déjà correct: ${correction.boutiqueId}`}
+                                </p>
+                                <p class="text-xs text-gray-500">${correction.ordersCount} commandes</p>
+                            </li>
+                        `
+                    })
+                    html += '</ul>'
+                }
+
+                if (data.errors && data.errors.length > 0) {
+                    html += '<h3 class="font-bold mt-4 mb-2 text-red-600">Erreurs:</h3><ul class="space-y-2">'
+                    data.errors.forEach(error => {
+                        html += `
+                            <li class="bg-red-50 p-3 rounded">
+                                <p class="text-sm">ID: ${error.deliveryPersonId}</p>
+                                <p class="text-sm text-red-600">${error.error}</p>
+                            </li>
+                        `
+                    })
+                    html += '</ul>'
+                }
+
+                if (data.deliveryPersonsWithoutOrders && data.deliveryPersonsWithoutOrders.length > 0) {
+                    html += `
+                        <h3 class="font-bold mt-4 mb-2 text-yellow-600">Livreurs sans commandes:</h3>
+                        <ul class="space-y-2">
+                    `
+                    data.deliveryPersonsWithoutOrders.forEach(dp => {
+                        html += `
+                            <li class="bg-yellow-50 p-3 rounded">
+                                <p class="font-semibold">${dp.name}</p>
+                                <p class="text-xs text-gray-500">${dp.isActive ? 'Actif' : 'Inactif'}</p>
+                            </li>
+                        `
+                    })
+                    html += '</ul>'
+                }
+
+                resultContent.innerHTML = html
+
+            } catch (error) {
+                resultContent.innerHTML = `
+                    <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+                        <p class="font-bold">Erreur</p>
+                        <p>${error.message}</p>
+                    </div>
+                `
+            }
+        }
+    </script>
+</body>
+</html>
+
